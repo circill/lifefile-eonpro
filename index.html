@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rx Ship Station — LifeFile + EONPro Companion</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon">⚡</span>
+    <span class="brand-name">Rx Ship Station</span>
+  </div>
+  <div class="topbar-pills">
+    <div class="pill" id="pill-today" title="Current date"></div>
+    <div class="pill pill-accent" id="pill-shipdate" title="Ship date to enter on the FedEx label screen"></div>
+    <div class="pill" id="pill-count" title="Orders completed today"></div>
+    <div class="pill" id="pill-rate" title="Orders per hour today"></div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="ship">Ship</button>
+    <button class="tab" data-tab="log">Log</button>
+    <button class="tab" data-tab="commands">Command Sheet</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============================= SHIP TAB ============================= -->
+<section class="view active" id="view-ship">
+  <div class="ship-grid">
+
+    <!-- Left column: scan + active order -->
+    <div class="col">
+      <div class="card scan-card">
+        <label class="scan-label" for="scan-input">SCAN</label>
+        <input id="scan-input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Scan an Rx label to start / continue an order…">
+        <div class="scan-feedback" id="scan-feedback">Ready — scan the first Rx label of a container.</div>
+      </div>
+
+      <div class="card order-card" id="order-card" hidden>
+        <div class="order-head">
+          <div>
+            <div class="order-label">ORDER</div>
+            <div class="order-number-row">
+              <span class="order-number" id="order-number">—</span>
+              <button class="btn btn-small" id="btn-copy" title="Copy order # (paste into EONPro photo capture)">Copy</button>
+              <span class="copied-flash" id="copied-flash">copied ✓</span>
+            </div>
+          </div>
+          <div class="order-type-picker" id="type-picker">
+            <div class="order-label">TYPE — match the red text / order name in LifeFile</div>
+            <div class="type-buttons">
+              <button class="btn type-btn" data-type="fedex">FedEx Priority</button>
+              <button class="btn type-btn" data-type="openloop" title="Name on order: Rx Pros">OpenLoop <small>Rx&nbsp;Pros</small></button>
+              <button class="btn type-btn" data-type="sipamed" title="Ondansetron in the prescription">SIPAMed <small>ondansetron</small></button>
+              <button class="btn type-btn" data-type="pp">Provider Pickup</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="items-section">
+          <div class="items-head">
+            <span class="order-label">ITEMS SCANNED — <span id="item-count">0</span><span id="item-expected"></span></span>
+            <span class="expected-picker">
+              expected:
+              <span id="expected-buttons"></span>
+            </span>
+          </div>
+          <ul class="item-list" id="item-list"></ul>
+          <div class="pass2-banner" id="pass2-banner" hidden>
+            PICKUP VERIFICATION PASS — re-scan every item · <span id="pass2-progress"></span>
+          </div>
+        </div>
+
+        <div class="checklist-section">
+          <div class="order-label">CHECKLIST — <span id="checklist-type-label"></span></div>
+          <ol class="checklist" id="checklist"></ol>
+        </div>
+
+        <div class="order-actions">
+          <button class="btn btn-primary" id="btn-done">Complete order ✓</button>
+          <button class="btn" id="btn-pass2" hidden>Start pickup pass</button>
+          <button class="btn" id="btn-undo">Undo last scan</button>
+          <button class="btn btn-danger-ghost" id="btn-discard">Discard</button>
+        </div>
+      </div>
+
+      <div class="card idle-card" id="idle-card">
+        <div class="idle-big">📦</div>
+        <p>No active order. Scan the first Rx label of the next container.</p>
+        <p class="muted">The scanner types into this app like a keyboard — the scan box refocuses itself automatically.</p>
+      </div>
+    </div>
+
+    <!-- Right column: service advisor + recent -->
+    <div class="col">
+      <div class="card advisor-card">
+        <div class="order-label">SERVICE ADVISOR — overnight or 2-day?</div>
+        <div class="advisor-row">
+          <input id="zip-input" type="text" inputmode="numeric" maxlength="10"
+                 placeholder="Destination ZIP" autocomplete="off">
+          <button class="btn" id="btn-zip-check">Check</button>
+        </div>
+        <div class="advisor-verdict" id="advisor-verdict">
+          Enter the destination ZIP before creating the label to skip the overnight-error retry loop.
+        </div>
+        <div class="advisor-actions">
+          <button class="btn btn-small" id="btn-mark-2day">FedEx rejected overnight here → remember as 2-Day</button>
+        </div>
+        <div class="advisor-defaults">
+          <div class="kv"><span>Package type</span><b>fedex-pak (always)</b></div>
+          <div class="kv"><span>Ship date to enter</span><b id="advisor-shipdate">—</b></div>
+          <div class="kv"><span>Known 2-Day areas</span><b id="zip2day-count">0</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="order-label">RECENTLY COMPLETED</div>
+        <ul class="recent-list" id="recent-list"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================= LOG TAB ============================= -->
+<section class="view" id="view-log">
+  <div class="card">
+    <div class="log-head">
+      <h2>Shipment log</h2>
+      <div>
+        <button class="btn" id="btn-export">Export CSV</button>
+        <button class="btn btn-danger-ghost" id="btn-clear-log">Clear log</button>
+      </div>
+    </div>
+    <div class="stats-row" id="stats-row"></div>
+    <div class="table-wrap">
+      <table class="log-table">
+        <thead>
+          <tr><th>Completed</th><th>Order #</th><th>Type</th><th>Items</th><th>Service</th><th>ZIP</th><th>Handle time</th></tr>
+        </thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ========================= COMMAND SHEET TAB ========================= -->
+<section class="view" id="view-commands">
+  <div class="card">
+    <div class="log-head">
+      <h2>Command barcode sheet</h2>
+      <button class="btn" onclick="window.print()">Print this sheet</button>
+    </div>
+    <p class="muted">Print this page and tape it to the workstation. Scanning a command barcode drives the app
+      without touching the keyboard or mouse. Commands are plain Code 128 text starting with <code>CMD:</code>.</p>
+    <div class="command-grid" id="command-grid"></div>
+  </div>
+</section>
+
+<!-- ============================ SETTINGS TAB =========================== -->
+<section class="view" id="view-settings">
+  <div class="card settings-card">
+    <h2>Settings</h2>
+
+    <div class="setting">
+      <label for="set-origin-zip">Pharmacy origin ZIP</label>
+      <input id="set-origin-zip" type="text" maxlength="10" placeholder="e.g. 33101">
+      <p class="muted">Shown for reference on the advisor panel. Future versions can use it for real FedEx coverage lookups.</p>
+    </div>
+
+    <div class="setting">
+      <label for="set-order-regex">Order # extraction pattern (regex)</label>
+      <input id="set-order-regex" type="text" spellcheck="false">
+      <p class="muted">Applied to each scanned Rx barcode; capture group 1 becomes the order number that groups items
+        together (and is what gets copied for EONPro). Default <code>^(\d+)</code> takes the leading digits, so
+        barcodes like <code>1234567-2</code> group under order <code>1234567</code>. Adjust to your label format.</p>
+      <div class="regex-test">
+        <input id="set-regex-test" type="text" placeholder="Paste a sample barcode to test…">
+        <span id="set-regex-result" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="setting">
+      <label><input type="checkbox" id="set-skip-weekends" checked> Ship date skips weekends (Fri → Mon)</label>
+    </div>
+
+    <div class="setting">
+      <label><input type="checkbox" id="set-sounds" checked> Audio feedback (distinct beeps for OK / duplicate / wrong-order)</label>
+    </div>
+
+    <div class="setting">
+      <label>Known 2-Day ZIP areas (learned)</label>
+      <ul class="zip2day-list" id="zip2day-list"></ul>
+      <p class="muted">Stored by 3-digit ZIP prefix — one overnight rejection teaches the app the whole area.</p>
+    </div>
+
+    <div class="setting">
+      <button class="btn btn-danger-ghost" id="btn-reset-all">Reset all app data</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/code128.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
