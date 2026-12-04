@@ -1,0 +1,134 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
+#include "LabLookAndFeel.h"
+
+class LootLabProcessor;
+
+namespace lab::ui
+{
+using APVTS = juce::AudioProcessorValueTreeState;
+
+//==============================================================================
+// A knob that looks like an inventory slot: label above, item cell with ring + condition strip.
+class SlotKnob : public juce::Component
+{
+public:
+    SlotKnob (APVTS&, const juce::String& paramId, const juce::String& label, juce::Colour accent,
+              bool bipolar, bool showLabel = true);
+
+    void resized() override;
+    void paint (juce::Graphics&) override;
+    float getValue01() const;
+
+    juce::Slider slider;
+
+private:
+    std::unique_ptr<APVTS::SliderAttachment> attachment;
+    juce::RangedAudioParameter* param = nullptr;
+    juce::String label;
+    bool showLabel;
+};
+
+//==============================================================================
+// Module "container" panel: black header with keycard emblem + power toggle, teal sub-bar, inventory body.
+class ModulePanel : public juce::Component
+{
+public:
+    ModulePanel (APVTS&, const juce::String& powerParamId, juce::String title, juce::String subtitle,
+                 KeycardStyle card, juce::Colour accent);
+
+    juce::Rectangle<int> getBodyArea() const;
+    void setActive (bool a) { if (a != active) { active = a; repaint(); } }
+    bool isActive() const { return active; }
+
+    void resized() override;
+    void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
+
+    static constexpr int headerH = 36, subH = 24;
+    std::function<void (juce::Graphics&)> paintExtras; // drawn on the body, under the child controls
+
+private:
+    juce::ToggleButton power;
+    std::unique_ptr<APVTS::ButtonAttachment> powerAttachment;
+    juce::String title, subtitle;
+    KeycardStyle card;
+    juce::Colour accent;
+    bool active = true;
+};
+
+//==============================================================================
+class KeycardView : public juce::Component
+{
+public:
+    explicit KeycardView (KeycardStyle s) : style (s) { setInterceptsMouseClicks (false, false); }
+    void setGlow (float g) { if (std::abs (g - glow) > 0.004f) { glow = g; repaint(); } }
+    void paint (juce::Graphics& g) override;
+private:
+    KeycardStyle style;
+    float glow = 0.0f;
+};
+
+//==============================================================================
+class GrMeter : public juce::Component
+{
+public:
+    explicit GrMeter (juce::Colour c) : colour (c) { setInterceptsMouseClicks (false, false); }
+    void setGr (float db);
+    void paint (juce::Graphics&) override;
+private:
+    juce::Colour colour;
+    float grDb = 0.0f, shown = 0.0f;
+};
+
+//==============================================================================
+// The LOOT TABLE: spectrum ("EQ"), LUFS, dB and the GEEK meter.
+class LootTable : public juce::Component, private juce::Timer
+{
+public:
+    LootTable (LootLabProcessor&);
+    ~LootTable() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+    float getGeek01() const { return geekBase; }
+    float getOutputRms() const { return rmsShown; }
+    bool isClipping() const { return clipHold > 0; }
+
+private:
+    void timerCallback() override;
+    void updateSpectrum();
+    void updateGeek();
+
+    void paintCellFrame (juce::Graphics&, juce::Rectangle<float>, const juce::String& title, juce::Colour rarity, float strip);
+    void paintSpectrum (juce::Graphics&, juce::Rectangle<float>);
+    void paintLufs (juce::Graphics&, juce::Rectangle<float>);
+    void paintDb (juce::Graphics&, juce::Rectangle<float>);
+    void paintGeek (juce::Graphics&, juce::Rectangle<float>);
+
+    LootLabProcessor& proc;
+    juce::Rectangle<float> eqArea, lufsArea, dbArea, geekArea;
+
+    static constexpr int fftOrder = 12, fftSize = 1 << fftOrder;
+    juce::dsp::FFT fft { fftOrder };
+    juce::dsp::WindowingFunction<float> window { (size_t) fftSize, juce::dsp::WindowingFunction<float>::hann };
+    std::vector<float> fftData;
+    std::vector<float> spectrumDb; // per display column
+    static constexpr int numCols = 260;
+
+    float peakShown[2] { -100.0f, -100.0f }, peakHold[2] { -100.0f, -100.0f };
+    int holdFrames[2] { 0, 0 };
+    float rmsShown = -100.0f;
+    int clipHold = 0;
+
+    float geekBase = 0.0f, geekTarget = 0.0f, geekShown = 0.0f;
+    int geekTick = 0;
+    juce::Random rng;
+};
+
+juce::String geekTier (float g01, juce::Colour& colourOut);
+} // namespace lab::ui
