@@ -51,6 +51,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout LootLabProcessor::createLayo
     l.add (makeBool (ids::legOn, "Legendary On", true));
     l.add (makePct (ids::legendary, "Legendary", 0.0f));
 
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::satMode, 1 },  "Saturator Mode",  modes::sat, 0));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::dmgMode, 1 },  "Demolisher Mode", modes::dmg, 2));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::mythMode, 1 }, "Mythic Mode",     modes::myth, 0));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::legMode, 1 },  "Legendary Mode",  modes::leg, 0));
+
     l.add (makeBool (ids::clip, "Safety Clip", false));
     l.add (makeBool (ids::bypass, "Bypass", false));
     return l;
@@ -92,8 +97,10 @@ void LootLabProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const double osr = sr * 2.0;
     saturator.prepare (osr, numCh);
     demolisher.prepare (osr, numCh);
-    mythicDyn.prepare (osr, numCh, { 120.0f, 2500.0f }, { { { 8.0f, 150.0f }, { 4.0f, 90.0f }, { 1.5f, 50.0f } } });
-    legendaryDyn.prepare (osr, numCh, { 180.0f, 3500.0f }, { { { 10.0f, 220.0f }, { 6.0f, 160.0f }, { 3.0f, 110.0f } } });
+    mythicDyn.prepare (osr, numCh, mythicProfiles[juce::jlimit (0, 3, (int) raw (ids::mythMode))]);
+    legendaryDyn.prepare (osr, numCh, legendaryProfiles[juce::jlimit (0, 5, (int) raw (ids::legMode))]);
+    satSwitch = {};
+    dmgSwitch = {};
 
     auto p = [this] (const juce::String& id) { return apvts.getRawParameterValue (id); };
     sIn.init (p (ids::inGain), sr, 0.03);
@@ -121,45 +128,6 @@ void LootLabProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     rmsAcc = 0.0f;
 }
 
-void LootLabProcessor::configureMythic (float d)
-{
-    // "make it sound good": heavy-ish 3-band down + upward compression, smile tilt, makeup
-    const float thresh = -10.0f - 14.0f * d;
-    const float ratio = 1.0f + 7.0f * d;
-    const float makeup = 0.45f * (-thresh) * (1.0f - 1.0f / ratio) + 2.0f * d;
-    const float tilt[3] = { 1.5f, -0.5f, 2.5f };
-    for (int b = 0; b < 3; ++b)
-    {
-        auto& g = mythicDyn.gc[b];
-        g.thresh = thresh;
-        g.ratio = ratio;
-        g.knee = 8.0f;
-        g.upThresh = -30.0f;
-        g.upRatio = 1.0f + 2.5f * d;
-        g.upMax = 14.0f * d;
-        mythicDyn.bandGain[b] = dbToGain (tilt[b] * d + makeup);
-    }
-    mythicDyn.mix = std::sqrt (d);
-}
-
-void LootLabProcessor::configureLegendary (float d)
-{
-    // one-knob glue: threshold falls and ratio rises together, with automatic partial makeup
-    const float t = -6.0f - 20.0f * d;
-    const float r = 1.0f + 3.0f * d;
-    const float makeup = 0.5f * (-t) * (1.0f - 1.0f / r);
-    for (int b = 0; b < 3; ++b)
-    {
-        auto& g = legendaryDyn.gc[b];
-        g.thresh = t;
-        g.ratio = r;
-        g.knee = 10.0f;
-        g.upMax = 0.0f;
-        legendaryDyn.bandGain[b] = dbToGain (makeup);
-    }
-    legendaryDyn.mix = 1.0f;
-}
-
 void LootLabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -184,6 +152,10 @@ void LootLabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     legOnS.setTargetValue (raw (ids::legOn));
     bypassS.setTargetValue (raw (ids::bypass));
     const bool clipOn = raw (ids::clip) > 0.5f;
+    const int satModeIdx  = juce::jlimit (0, 3, (int) raw (ids::satMode));
+    const int dmgModeIdx  = juce::jlimit (0, 3, (int) raw (ids::dmgMode));
+    const int mythModeIdx = juce::jlimit (0, 3, (int) raw (ids::mythMode));
+    const int legModeIdx  = juce::jlimit (0, 5, (int) raw (ids::legMode));
 
     // dry path (latency-aligned) for the bypass crossfade
     if (dryBuffer.getNumSamples() < n || dryBuffer.getNumChannels() < chs)
@@ -226,10 +198,16 @@ void LootLabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const float dAmt = sDmgAmt.v.skip (len) * 0.01f, dCr = sDmgCrunch.v.skip (len) * 0.01f, dLvl = sDmgLevel.v.skip (len);
         const float myth = sMythic.v.skip (len) * 0.01f, leg = sLegendary.v.skip (len) * 0.01f;
 
-        if (satOn > 0.0f) saturator.setParams (drive, level, satMix);
-        if (dmgOn > 0.0f) demolisher.setParams (dAmt, dCr, dLvl);
-        if (mythOn > 0.0f) configureMythic (myth);
-        if (legOn > 0.0f) configureLegendary (leg);
+        const double osr = sr * 2.0;
+        if (satSwitch.step (satModeIdx, len, osr)) saturator.reset();
+        if (dmgSwitch.step (dmgModeIdx, len, osr)) demolisher.reset();
+        const float satAmt = satOn * satSwitch.gain, dmgAmtFade = dmgOn * dmgSwitch.gain;
+
+        if (satAmt > 0.0f) saturator.setParams ((Character) satSwitch.active, drive, level, satMix);
+        if (dmgAmtFade > 0.0f) demolisher.setParams ((DemolishMode) dmgSwitch.active, dAmt, dCr, dLvl);
+        mythicDyn.update (mythicProfiles[mythModeIdx], myth, len, true);
+        legendaryDyn.update (legendaryProfiles[legModeIdx], leg, len, false);
+        const float mythKnee = mythicDyn.clipKnee;
 
         for (int i = start; i < start + len; ++i)
         {
@@ -244,13 +222,13 @@ void LootLabProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
                 for (int c = 0; c < chs; ++c) x[c] += (y[c] - x[c]) * amount;
             };
 
-            stage (satOn, [&] (float* v) { saturator.processFrame (v, chs); });
-            stage (dmgOn, [&] (float* v) { demolisher.processFrame (v, chs); });
+            stage (satAmt, [&] (float* v) { saturator.processFrame (v, chs); });
+            stage (dmgAmtFade, [&] (float* v) { demolisher.processFrame (v, chs); });
             stage (legOn, [&] (float* v) { legendaryDyn.processFrame (v, chs); });
             stage (mythOn, [&] (float* v)
             {
                 mythicDyn.processFrame (v, chs);
-                for (int c = 0; c < chs; ++c) v[c] += (kneeClip (v[c], 0.75f) - v[c]) * myth;
+                for (int c = 0; c < chs; ++c) v[c] += (kneeClip (v[c], mythKnee) - v[c]) * myth;
             });
 
             p[0][i] = x[0];

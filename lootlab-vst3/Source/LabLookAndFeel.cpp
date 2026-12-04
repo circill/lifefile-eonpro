@@ -56,7 +56,8 @@ juce::Font bodyFont (float height)
 }
 
 //==============================================================================
-void drawKeycard (juce::Graphics& g, juce::Rectangle<float> r, const KeycardStyle& s, float glow, bool showText)
+void drawKeycard (juce::Graphics& g, juce::Rectangle<float> r, const KeycardStyle& s, float glow, bool showText,
+                  int highlightSide, bool bigChevrons)
 {
     glow = juce::jlimit (0.0f, 1.0f, glow);
     const float corner = r.getHeight() * 0.08f;
@@ -94,14 +95,26 @@ void drawKeycard (juce::Graphics& g, juce::Rectangle<float> r, const KeycardStyl
     g.setColour (s.accent.withAlpha (0.55f + 0.45f * glow));
     g.drawRoundedRectangle (r.reduced (0.5f), corner, std::max (1.0f, r.getHeight() * 0.025f));
 
-    // chevrons
-    const float chH = r.getHeight() * 0.36f, chW = chH * 0.42f, th = std::max (1.2f, r.getHeight() * 0.035f);
+    // chevrons (the mode arrows)
+    const float chH = r.getHeight() * (bigChevrons ? 0.46f : 0.36f), chW = chH * 0.42f;
+    const float th = std::max (1.2f, r.getHeight() * (bigChevrons ? 0.05f : 0.035f));
     const auto chevCol = s.accent.withAlpha (0.65f + 0.35f * glow);
-    for (int i = 0; i < 2; ++i)
+    for (int side = -1; side <= 1; side += 2)
     {
-        const float off = r.getWidth() * (0.07f + 0.075f * (float) i);
-        chevron (g, { r.getX() + off, r.getCentreY() - chH * 0.5f, chW, chH }, true, chevCol.withMultipliedAlpha (i == 0 ? 1.0f : 0.6f), th);
-        chevron (g, { r.getRight() - off - chW, r.getCentreY() - chH * 0.5f, chW, chH }, false, chevCol.withMultipliedAlpha (i == 0 ? 1.0f : 0.6f), th);
+        const bool hot = highlightSide == side;
+        if (hot)
+        {
+            auto zone = side < 0 ? r.withWidth (r.getWidth() * 0.3f) : r.withTrimmedLeft (r.getWidth() * 0.7f);
+            g.setColour (s.accent.withAlpha (0.18f));
+            g.fillRoundedRectangle (zone.reduced (2.0f), corner);
+        }
+        for (int i = 0; i < 2; ++i)
+        {
+            const float off = r.getWidth() * (0.07f + 0.075f * (float) i);
+            const auto c = (hot ? juce::Colours::white : chevCol).withMultipliedAlpha (i == 0 ? 1.0f : 0.6f);
+            if (side < 0) chevron (g, { r.getX() + off, r.getCentreY() - chH * 0.5f, chW, chH }, true, c, th * (hot ? 1.3f : 1.0f));
+            else          chevron (g, { r.getRight() - off - chW, r.getCentreY() - chH * 0.5f, chW, chH }, false, c, th * (hot ? 1.3f : 1.0f));
+        }
     }
 
     // centre access panel

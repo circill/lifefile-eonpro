@@ -94,7 +94,28 @@ LabCanvas::LabCanvas (LootLabProcessor& p)
       legendary (p.apvts, ids::legendary, "AMOUNT",   col::legendary, false),
       inGain    (p.apvts, ids::inGain,    "INPUT",    col::cyan,   true, false),
       outGain   (p.apvts, ids::outGain,   "OUTPUT",   col::cyan,   true, false),
-      mythCard (KeycardStyle::mythic()), legCard (KeycardStyle::legendary()),
+      satCard  (p.apvts, ids::satMode, KeycardStyle::blue(), col::blue, {
+                   "Tape: level-dependent hysteresis into a magnetic saturation curve, head bump, soft HF loss.",
+                   "Vinyl: even-order tracing distortion that grows with level and highs, warm mids, rumble cut.",
+                   "Tube: single triode. Grid clipping on one side, soft cutoff on the other, bias-shift bloom.",
+                   "Dual tube: two inverting triode stages, RC coupling between them and power-supply sag." }, false),
+      dmgCard  (p.apvts, ids::dmgMode, KeycardStyle::black(), col::text, {
+                   "Sub band slammed into tape hysteresis. CRUNCH widens the loop.",
+                   "Tracing grit on the low end. CRUNCH = more 2nd-order rasp.",
+                   "Two triodes. CRUNCH = bias blocking / sputter.",
+                   "Dual tube into tape: the whole rig." }, false),
+      mythCard (p.apvts, ids::mythMode, KeycardStyle::mythic(), col::mythicGlow, {
+                   "Balanced up + down, smile tilt",
+                   "Bright and loud, fast, air lift",
+                   "Warm and smooth, slow, low lift",
+                   "Smash: heavy up + down, hard glue" }, true),
+      legCard  (p.apvts, ids::legMode, KeycardStyle::legendary(), col::legendary, {
+                   "Gentle 2.5:1 bus glue",
+                   "Transparent mastering, wide knee",
+                   "Slow attack, fast release: punch",
+                   "Tames boom and harshness",
+                   "OTT-style up + down, knob = depth",
+                   "Upward lift for quiet details" }, true),
       dmgGr (col::mythic), mythGr (col::mythicGlow), legGr (col::legendary),
       loot (p)
 {
@@ -136,6 +157,8 @@ LabCanvas::LabCanvas (LootLabProcessor& p)
         g.drawText ("EMPTY", empty, juce::Justification::centred);
     };
 
+    satPanel.addAndMakeVisible (satCard);
+    dmgPanel.addAndMakeVisible (dmgCard);
     for (auto* k : { &dmgAmt, &dmgCrunch, &dmgLevel })
         dmgPanel.addAndMakeVisible (k);
     dmgPanel.addAndMakeVisible (dmgGr);
@@ -174,15 +197,17 @@ LabCanvas::~LabCanvas() { stopTimer(); }
 
 void LabCanvas::resized()
 {
-    satPanel.setBounds (14, 70, 560, 366);
-    dmgPanel.setBounds (586, 70, 262, 366);
-    mythPanel.setBounds (860, 70, 326, 180);
-    legPanel.setBounds (860, 256, 326, 180);
-    lootPanel.setBounds (14, 448, 1172, 266);
+    satPanel.setBounds (14, 70, 560, 446);
+    dmgPanel.setBounds (586, 70, 262, 446);
+    mythPanel.setBounds (860, 70, 326, 220);
+    legPanel.setBounds (860, 296, 326, 220);
+    lootPanel.setBounds (14, 528, 1172, 266);
 
     // --- saturator: 5 columns ---
     {
         auto body = satPanel.getBodyArea().reduced (10, 10);
+        satCard.setBounds (body.removeFromBottom (90).reduced (4, 0));
+        body.removeFromBottom (6);
         const int colW = body.getWidth() / 5;
         for (int i = 0; i < 5; ++i)
         {
@@ -199,22 +224,24 @@ void LabCanvas::resized()
     // --- demolisher ---
     {
         auto body = dmgPanel.getBodyArea().reduced (10, 10);
-        dmgAmt.setBounds (body.removeFromTop (136).withSizeKeepingCentre (122, 136));
-        body.removeFromTop (8);
+        dmgCard.setBounds (body.removeFromTop (84));
+        body.removeFromTop (6);
+        dmgAmt.setBounds (body.removeFromTop (128).withSizeKeepingCentre (112, 128));
+        body.removeFromTop (6);
         auto row = body.removeFromTop (106);
         const int half = row.getWidth() / 2;
         dmgCrunch.setBounds (row.removeFromLeft (half).withSizeKeepingCentre (92, 106));
         dmgLevel.setBounds (row.withSizeKeepingCentre (92, 106));
-        body.removeFromTop (10);
+        body.removeFromTop (8);
         dmgGr.setBounds (body.removeFromTop (22));
     }
 
     // --- mythic / legendary ---
-    auto layoutRare = [] (ModulePanel& panel, KeycardView& card, SlotKnob& knob, GrMeter& gr)
+    auto layoutRare = [] (ModulePanel& panel, KeycardSelector& card, SlotKnob& knob, GrMeter& gr)
     {
         auto body = panel.getBodyArea().reduced (8, 6);
         auto knobArea = body.removeFromRight (118);
-        knob.setBounds (knobArea.withSizeKeepingCentre (112, 112));
+        knob.setBounds (knobArea.withSizeKeepingCentre (112, 120));
         body.removeFromRight (6);
         gr.setBounds (body.removeFromBottom (20));
         card.setBounds (body);
@@ -228,7 +255,7 @@ void LabCanvas::resized()
     const float slot = 66.0f, gap = 8.0f;
     const float x0 = (float) W * 0.5f - (slot * 5.0f + gap * 4.0f) * 0.5f;
     for (int i = 0; i < 5; ++i)
-        hotbarSlots[i] = { x0 + (float) i * (slot + gap), 726.0f, slot, slot };
+        hotbarSlots[i] = { x0 + (float) i * (slot + gap), 806.0f, slot, slot };
     inGain.setBounds (hotbarSlots[0].toNearestInt());
     outGain.setBounds (hotbarSlots[1].toNearestInt());
     clipButton.setBounds (hotbarSlots[2].toNearestInt());
@@ -251,7 +278,7 @@ void LabCanvas::timerCallback()
     mythGr.setGr (proc.mythGrDb.load());
     legGr.setGr (proc.legGrDb.load());
 
-    repaint (0, 716, W, 84);   // hotbar + status icons
+    repaint (0, 796, W, 84);   // hotbar + status icons
     repaint (W - 420, 0, 420, 58);
 }
 
@@ -334,7 +361,7 @@ void LabCanvas::paintHotbar (juce::Graphics& g)
 {
     // stamina-style output bar, bottom-left
     {
-        auto r = juce::Rectangle<float> (24.0f, 752.0f, 300.0f, 14.0f);
+        auto r = juce::Rectangle<float> (24.0f, 832.0f, 300.0f, 14.0f);
         g.setColour (col::textDim);
         g.setFont (headerFont (14.0f));
         g.drawText ("OUTPUT RMS", r.withY (r.getY() - 20.0f).withHeight (18.0f), juce::Justification::centredLeft);
@@ -349,14 +376,14 @@ void LabCanvas::paintHotbar (juce::Graphics& g)
     {
         juce::Colour tc;
         geekTier (loot.getGeek01(), tc);
-        drawThermometer (g, { 1060.0f, 730.0f, 30.0f, 52.0f }, loot.getGeek01(), tc);
+        drawThermometer (g, { 1060.0f, 810.0f, 30.0f, 52.0f }, loot.getGeek01(), tc);
         g.setColour (juce::Colours::white.withAlpha (0.6f));
-        g.fillRect (1105.0f, 740.0f, 2.0f, 30.0f);
-        drawCross (g, { 1120.0f, 736.0f, 50.0f, 40.0f }, loot.isClipping() ? col::mythic : col::green.withAlpha (0.8f));
+        g.fillRect (1105.0f, 820.0f, 2.0f, 30.0f);
+        drawCross (g, { 1120.0f, 816.0f, 50.0f, 40.0f }, loot.isClipping() ? col::mythic : col::green.withAlpha (0.8f));
         g.setColour (col::textDim);
         g.setFont (headerFont (12.0f));
-        g.drawText ("GEEK", juce::Rectangle<float> (1050.0f, 780.0f, 50.0f, 14.0f), juce::Justification::centred);
-        g.drawText (loot.isClipping() ? "CLIP" : "OK", juce::Rectangle<float> (1120.0f, 780.0f, 50.0f, 14.0f), juce::Justification::centred);
+        g.drawText ("GEEK", juce::Rectangle<float> (1050.0f, 860.0f, 50.0f, 14.0f), juce::Justification::centred);
+        g.drawText (loot.isClipping() ? "CLIP" : "OK", juce::Rectangle<float> (1120.0f, 860.0f, 50.0f, 14.0f), juce::Justification::centred);
     }
 }
 

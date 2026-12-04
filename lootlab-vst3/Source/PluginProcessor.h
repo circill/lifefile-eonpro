@@ -12,8 +12,18 @@ namespace ids
     static const juce::String mythOn   = "mythOn",   mythic   = "mythic";
     static const juce::String legOn    = "legOn",    legendary = "legendary";
     static const juce::String clip     = "clip",     bypass   = "bypass";
+    static const juce::String satMode  = "satMode",  dmgMode  = "dmgMode", mythMode = "mythMode", legMode = "legMode";
     inline juce::String satDrive (int b) { return "satDrive" + juce::String (b + 1); }
     inline juce::String satLevel (int b) { return "satLevel" + juce::String (b + 1); }
+}
+
+// Mode names shown on the keycards (order = parameter index)
+namespace modes
+{
+    inline const juce::StringArray sat  { "TAPE", "VINYL", "TUBE", "DUAL TUBE" };
+    inline const juce::StringArray dmg  { "TAPE SLAM", "VINYL CUT", "DUAL TUBE", "FULL STACK" };
+    inline const juce::StringArray myth { "MODE A", "MODE B", "MODE C", "MODE D" };
+    inline const juce::StringArray leg  { "GLUE", "MASTER", "PUNCH", "TAME", "HYPER", "LIFT" };
 }
 
 class LootLabProcessor : public juce::AudioProcessor
@@ -89,11 +99,10 @@ private:
     Smooth sDrive[4], sLevel[4];
     juce::SmoothedValue<float> satOnS, dmgOnS, mythOnS, legOnS, bypassS;
 
+    lab::ModeSwitch satSwitch, dmgSwitch;
     float rmsAcc = 0.0f;
     float rmsCoef = 0.0f;
 
-    void configureMythic (float d);
-    void configureLegendary (float d);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LootLabProcessor)
 };

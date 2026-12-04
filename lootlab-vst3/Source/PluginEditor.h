@@ -14,7 +14,7 @@ public:
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int W = 1200, H = 800;
+    static constexpr int W = 1200, H = 880;
 
 private:
     void timerCallback() override;
@@ -29,7 +29,7 @@ private:
     ModulePanel satPanel, dmgPanel, mythPanel, legPanel, lootPanel;
     std::unique_ptr<SlotKnob> satDrive[4], satLevel[4], satMix;
     SlotKnob dmgAmt, dmgCrunch, dmgLevel, mythic, legendary, inGain, outGain;
-    lab::ui::KeycardView mythCard, legCard;
+    lab::ui::KeycardSelector satCard, dmgCard, mythCard, legCard;
     lab::ui::GrMeter dmgGr, mythGr, legGr;
     lab::ui::LootTable loot;
 

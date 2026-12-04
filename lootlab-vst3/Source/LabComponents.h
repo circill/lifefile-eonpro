@@ -60,14 +60,34 @@ private:
 };
 
 //==============================================================================
-class KeycardView : public juce::Component
+// A keycard whose side arrows step through the modes of a choice parameter.
+class KeycardSelector : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit KeycardView (KeycardStyle s) : style (s) { setInterceptsMouseClicks (false, false); }
+    KeycardSelector (APVTS&, const juce::String& paramId, KeycardStyle, juce::Colour accent,
+                     juce::StringArray descriptions, bool labelBelow);
+
     void setGlow (float g) { if (std::abs (g - glow) > 0.004f) { glow = g; repaint(); } }
-    void paint (juce::Graphics& g) override;
+    int getIndex() const { return index; }
+
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
 private:
+    juce::Rectangle<float> cardArea() const;
+    int sideAt (juce::Point<float>) const;
+    void step (int dir);
+
+    juce::AudioParameterChoice* param = nullptr;
+    std::unique_ptr<juce::ParameterAttachment> attachment;
     KeycardStyle style;
+    juce::Colour accent;
+    juce::StringArray descriptions;
+    bool labelBelow;
+    int index = 0, hover = 0;
     float glow = 0.0f;
 };
 

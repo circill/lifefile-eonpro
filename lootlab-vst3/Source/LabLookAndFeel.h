@@ -44,7 +44,8 @@ juce::Font headerFont (float height);   // squared, bold "game UI" face
 juce::Font bodyFont (float height);
 
 // Draws a "LAB ACCESS" style keycard. glow 0..1 adds an outer glow and brightens the card.
-void drawKeycard (juce::Graphics&, juce::Rectangle<float> r, const KeycardStyle&, float glow = 0.0f, bool showText = true);
+void drawKeycard (juce::Graphics&, juce::Rectangle<float> r, const KeycardStyle&, float glow = 0.0f, bool showText = true,
+                  int highlightSide = 0, bool bigChevrons = false);
 
 // Inventory-style background: translucent panel with a faint cell grid.
 void drawInventoryArea (juce::Graphics&, juce::Rectangle<float> r, float cellSize, bool drawGrid = true);

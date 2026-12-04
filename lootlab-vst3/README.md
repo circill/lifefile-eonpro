@@ -9,12 +9,14 @@ and **LEGENDARY** (gold) one-knob processors, and a live **LOOT TABLE** of meter
 
 `INPUT → SATURATOR → DEMOLISHER → LEGENDARY → MYTHIC → OUTPUT (→ optional SAFETY CLIP)`
 
-| Module | What it does | Controls |
-|---|---|---|
-| **SATURATOR** (blue keycard) | Phase-coherent 4-band split (150 Hz / 1.2 kHz / 6 kHz). Each band has its own tanh saturator with a little bias for even harmonics, so the drives work like a saturating EQ. | DRIVE ×4, LEVEL ×4 (±12 dB), MIX |
-| **DEMOLISHER** (black keycard) | Pulls out 50–130 Hz only and hits it with a fast, instant-attack limiter that has a short release, so it crunches on purpose. Then a hard clip, then bit-step / square-up "crunch". | DEMOLISH, CRUNCH, LEVEL |
-| **LEGENDARY** (gold / dark-green keycard) | One-knob 3-band glue compressor (180 Hz / 3.5 kHz). The knob lowers the threshold (−6 → −26 dB), raises the ratio (1:1 → 4:1) and sets auto makeup gain, all at once. | AMOUNT |
-| **MYTHIC** (red keycard) | "Make it sound good" maximizer: 3-band downward **and** upward compression, a smile tilt, makeup gain and a soft-knee glue clip. All of it scales with one knob. | AMOUNT |
+| Module | What it does | Modes (keycard arrows) | Controls |
+|---|---|---|---|
+| **SATURATOR** (blue keycard) | Phase-coherent 4-band split (150 Hz / 1.2 kHz / 6 kHz). Each band runs the selected analog model with its own drive, level-matched, plus a per-model voicing EQ. | **TAPE** (level-dependent hysteresis into a Langevin magnetic curve, head bump, HF loss) · **VINYL** (even-order tracing distortion that grows with level and highs, rumble cut) · **TUBE** (one triode: grid-conduction clipping, soft cutoff, bias-shift bloom, Miller roll-off) · **DUAL TUBE** (two inverting triode stages with RC coupling and supply sag) | DRIVE ×4, LEVEL ×4, MIX |
+| **DEMOLISHER** (black keycard) | Pulls out 50–130 Hz, drives it through an analog rig, then a fast limiter. The new harmonics (100–500 Hz) are the crunch. | **TAPE SLAM** · **VINYL CUT** · **DUAL TUBE** · **FULL STACK** (dual tube into tape) | DEMOLISH, CRUNCH (model character: loop width / tracing grit / bias blocking), LEVEL |
+| **MYTHIC** (red keycard) | One-knob "make it sound good" maximizer: 3-band downward + upward compression, tilt, makeup, glue clip. | **A** balanced · **B** bright and loud · **C** warm and smooth · **D** smash | AMOUNT |
+| **LEGENDARY** (gold / dark-green keycard) | One-knob 3-band compressor with standard multiband profiles. | **GLUE** · **MASTER** · **PUNCH** · **TAME** · **HYPER** (OTT-style: 88 Hz / 2.5 kHz splits, near-infinite:1 downward above, 4.17:1 upward below, 13.5/132 ms, knob = depth / dry-wet) · **LIFT** (upward) | AMOUNT |
+
+**Changing modes:** click the left or right arrows on a keycard, or scroll over it. The Saturator and Demolisher fade to dry for about 20 ms, swap models, then fade back. The Mythic and Legendary profiles glide into each other over about 180 ms (crossovers, thresholds, ratios, timing and gains), so you can flip between modes while audio plays to compare them, without clicks.
 
 Each module has a power toggle at the top right of its header. When a module is off, its panel shows **SLOT LOCKED**.
 

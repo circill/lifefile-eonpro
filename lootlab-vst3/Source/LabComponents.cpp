@@ -122,11 +122,120 @@ void ModulePanel::paintOverChildren (juce::Graphics& g)
 }
 
 //==============================================================================
-void KeycardView::paint (juce::Graphics& g)
+KeycardSelector::KeycardSelector (APVTS& state, const juce::String& paramId, KeycardStyle s, juce::Colour a,
+                                  juce::StringArray descs, bool below)
+    : style (s), accent (a), descriptions (std::move (descs)), labelBelow (below)
+{
+    param = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (paramId));
+    jassert (param != nullptr);
+    attachment = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v)
+    {
+        index = juce::roundToInt (v);
+        repaint();
+    });
+    attachment->sendInitialUpdate();
+    setTooltip ("Click the arrows (or scroll) to change mode");
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+juce::Rectangle<float> KeycardSelector::cardArea() const
 {
     auto r = getLocalBounds().toFloat();
-    const float margin = r.getHeight() * 0.16f;
-    drawKeycard (g, r.reduced (margin), style, glow, true);
+    if (labelBelow)
+        r = r.withTrimmedBottom (38.0f);
+    else
+        r = r.withWidth (std::min (r.getWidth() * 0.5f, r.getHeight() * 1.75f));
+    const float w = std::min (r.getWidth(), r.getHeight() * 1.75f);
+    const float h = w / 1.75f;
+    auto card = r.withSizeKeepingCentre (w, h);
+    if (! labelBelow) card.setX (r.getX());
+    return card.reduced (h * 0.08f);
+}
+
+int KeycardSelector::sideAt (juce::Point<float> p) const
+{
+    auto c = cardArea();
+    if (! c.expanded (6.0f).contains (p)) return 0;
+    if (p.x < c.getX() + c.getWidth() * 0.3f) return -1;
+    if (p.x > c.getRight() - c.getWidth() * 0.3f) return 1;
+    return 0;
+}
+
+void KeycardSelector::step (int dir)
+{
+    if (param == nullptr) return;
+    const int n = param->choices.size();
+    const int next = ((index + dir) % n + n) % n;
+    attachment->setValueAsCompleteGesture ((float) next);
+}
+
+void KeycardSelector::mouseMove (const juce::MouseEvent& e)
+{
+    const int h = sideAt (e.position);
+    if (h != hover) { hover = h; repaint(); }
+}
+
+void KeycardSelector::mouseExit (const juce::MouseEvent&)
+{
+    if (hover != 0) { hover = 0; repaint(); }
+}
+
+void KeycardSelector::mouseDown (const juce::MouseEvent& e)
+{
+    const int side = sideAt (e.position);
+    step (side == 0 ? 1 : side); // clicking the card body also advances
+}
+
+void KeycardSelector::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    if (std::abs (w.deltaY) > 0.0f) step (w.deltaY > 0.0f ? -1 : 1);
+}
+
+void KeycardSelector::paint (juce::Graphics& g)
+{
+    auto card = cardArea();
+    drawKeycard (g, card, style, glow, true, hover, true);
+
+    const auto name = param != nullptr ? param->choices[index] : juce::String();
+    const auto desc = descriptions[index];
+    const int n = param != nullptr ? param->choices.size() : 1;
+
+    auto drawDots = [&] (juce::Rectangle<float> area, juce::Justification just)
+    {
+        const float dot = 7.0f, gap = 5.0f, total = (float) n * dot + (float) (n - 1) * gap;
+        float x = just == juce::Justification::centred ? area.getCentreX() - total * 0.5f : area.getX();
+        for (int i = 0; i < n; ++i, x += dot + gap)
+        {
+            g.setColour (i == index ? accent : juce::Colour (0x40ffffff));
+            g.fillRect (x, area.getCentreY() - dot * 0.5f, dot, dot);
+        }
+    };
+
+    if (labelBelow)
+    {
+        auto t = getLocalBounds().toFloat().removeFromBottom (38.0f);
+        auto top = t.removeFromTop (20.0f);
+        g.setColour (accent);
+        g.setFont (headerFont (19.0f));
+        g.drawText (name, top, juce::Justification::centred);
+        g.setColour (col::textDim);
+        g.setFont (bodyFont (12.5f));
+        g.drawFittedText (desc, t.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+    }
+    else
+    {
+        auto t = getLocalBounds().toFloat().withTrimmedLeft (card.getRight() + card.getHeight() * 0.1f + 10.0f).reduced (0.0f, 4.0f);
+        g.setColour (col::textDim);
+        g.setFont (headerFont (12.0f));
+        g.drawText ("MODE  " + juce::String (index + 1) + " / " + juce::String (n), t.removeFromTop (14.0f), juce::Justification::centredLeft);
+        g.setColour (accent);
+        g.setFont (headerFont (24.0f));
+        g.drawText (name, t.removeFromTop (26.0f), juce::Justification::centredLeft);
+        drawDots (t.removeFromBottom (12.0f), juce::Justification::left);
+        g.setColour (col::text.withAlpha (0.8f));
+        g.setFont (bodyFont (13.0f));
+        g.drawFittedText (desc, t.toNearestInt(), juce::Justification::topLeft, 3, 0.85f);
+    }
 }
 
 //==============================================================================
@@ -389,7 +498,7 @@ void LootTable::paintLufs (juce::Graphics& g, juce::Rectangle<float> cell)
     }
     g.setColour (col::textDim.withAlpha (0.7f));
     g.setFont (bodyFont (11.0f));
-    g.drawText ("CLICK TO RESET", cell.removeFromBottom (26.0f).withTrimmedBottom (10.0f), juce::Justification::centred);
+    g.drawText ("CLICK TO RESET", cell.removeFromBottom (32.0f).withTrimmedBottom (16.0f), juce::Justification::centred);
 }
 
 void LootTable::paintDb (juce::Graphics& g, juce::Rectangle<float> cell)
