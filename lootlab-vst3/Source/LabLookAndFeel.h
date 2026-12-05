@@ -38,6 +38,26 @@ struct KeycardStyle
     static KeycardStyle blue()      { return { juce::Colour (0xff1d5fb8), juce::Colour (0xff86ccff) }; }
     static KeycardStyle green()     { return { juce::Colour (0xff1f8a35), juce::Colour (0xff8af59a) }; }
     static KeycardStyle black()     { return { juce::Colour (0xff1b1d20), juce::Colour (0xffaab3b8) }; }
+
+    // the lab keycard tiers, in the order the modes cycle through them
+    static KeycardStyle tier (int i)
+    {
+        switch (((i % 4) + 4) % 4)
+        {
+            case 0:  return blue();
+            case 1:  return green();
+            case 2:  return mythic();
+            default: return black();
+        }
+    }
+
+    // readable text colour that goes with this card
+    juce::Colour label() const { return accent.interpolatedWith (juce::Colours::white, base.getBrightness() < 0.2f ? 0.7f : 0.15f); }
+
+    KeycardStyle lerp (const KeycardStyle& o, float t) const
+    {
+        return { base.interpolatedWith (o.base, t), accent.interpolatedWith (o.accent, t) };
+    }
 };
 
 juce::Font headerFont (float height);   // squared, bold "game UI" face

@@ -157,6 +157,16 @@ LabCanvas::LabCanvas (LootLabProcessor& p)
         g.drawText ("EMPTY", empty, juce::Justification::centred);
     };
 
+    // keycards cycle through the lab tiers as the mode changes: blue -> green -> red -> black
+    std::vector<KeycardStyle> tiers { KeycardStyle::tier (0), KeycardStyle::tier (1), KeycardStyle::tier (2), KeycardStyle::tier (3) };
+    satCard.setModeStyles (tiers);
+    dmgCard.setModeStyles (tiers);
+    mythCard.setModeStyles (tiers);
+    auto legTiers = tiers;
+    legTiers.push_back (KeycardStyle::legendary()); // HYPER
+    legTiers.push_back (KeycardStyle::legendary()); // LIFT
+    legCard.setModeStyles (legTiers);
+
     satPanel.addAndMakeVisible (satCard);
     dmgPanel.addAndMakeVisible (dmgCard);
     for (auto* k : { &dmgAmt, &dmgCrunch, &dmgLevel })
@@ -270,6 +280,11 @@ void LabCanvas::timerCallback()
     dmgPanel.setActive (v (ids::dmgOn) > 0.5f);
     mythPanel.setActive (v (ids::mythOn) > 0.5f);
     legPanel.setActive (v (ids::legOn) > 0.5f);
+
+    satPanel.setCardStyle (satCard.getCurrentStyle());
+    dmgPanel.setCardStyle (dmgCard.getCurrentStyle());
+    mythPanel.setCardStyle (mythCard.getCurrentStyle());
+    legPanel.setCardStyle (legCard.getCurrentStyle());
 
     mythCard.setGlow (mythPanel.isActive() ? 0.15f + 0.85f * v (ids::mythic) / 100.0f : 0.0f);
     legCard.setGlow (legPanel.isActive() ? 0.15f + 0.85f * v (ids::legendary) / 100.0f : 0.0f);

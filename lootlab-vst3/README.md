@@ -16,7 +16,7 @@ and **LEGENDARY** (gold) one-knob processors, and a live **LOOT TABLE** of meter
 | **MYTHIC** (red keycard) | One-knob "make it sound good" maximizer: 3-band downward + upward compression, tilt, makeup, glue clip. | **A** balanced · **B** bright and loud · **C** warm and smooth · **D** smash | AMOUNT |
 | **LEGENDARY** (gold / dark-green keycard) | One-knob 3-band compressor with standard multiband profiles. | **GLUE** · **MASTER** · **PUNCH** · **TAME** · **HYPER** (OTT-style: 88 Hz / 2.5 kHz splits, near-infinite:1 downward above, 4.17:1 upward below, 13.5/132 ms, knob = depth / dry-wet) · **LIFT** (upward) | AMOUNT |
 
-**Changing modes:** click the left or right arrows on a keycard, or scroll over it. The Saturator and Demolisher fade to dry for about 20 ms, swap models, then fade back. The Mythic and Legendary profiles glide into each other over about 180 ms (crossovers, thresholds, ratios, timing and gains), so you can flip between modes while audio plays to compare them, without clicks.
+**Changing modes:** click the left or right arrows on a keycard, or scroll over it. The keycard changes tier with each mode: blue → green → red → black. On Legendary, HYPER and LIFT use the dark-green legendary card. The Saturator and Demolisher fade to dry for about 20 ms, swap models, then fade back. The Mythic and Legendary profiles glide into each other over about 180 ms (crossovers, thresholds, ratios, timing and gains), so you can flip between modes while audio plays to compare them, without clicks.
 
 Each module has a power toggle at the top right of its header. When a module is off, its panel shows **SLOT LOCKED**.
 

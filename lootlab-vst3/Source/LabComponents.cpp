@@ -124,18 +124,49 @@ void ModulePanel::paintOverChildren (juce::Graphics& g)
 //==============================================================================
 KeycardSelector::KeycardSelector (APVTS& state, const juce::String& paramId, KeycardStyle s, juce::Colour a,
                                   juce::StringArray descs, bool below)
-    : style (s), accent (a), descriptions (std::move (descs)), labelBelow (below)
+    : style (s), fromStyle (s), targetStyle (s), accent (a), descriptions (std::move (descs)), labelBelow (below)
 {
     param = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (paramId));
     jassert (param != nullptr);
     attachment = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v)
     {
         index = juce::roundToInt (v);
+        retarget();
         repaint();
     });
     attachment->sendInitialUpdate();
     setTooltip ("Click the arrows (or scroll) to change mode");
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void KeycardSelector::setModeStyles (std::vector<KeycardStyle> s)
+{
+    modeStyles = std::move (s);
+    if (! modeStyles.empty())
+    {
+        style = fromStyle = targetStyle = modeStyles[(size_t) index % modeStyles.size()];
+        accent = style.label();
+    }
+    repaint();
+}
+
+void KeycardSelector::retarget()
+{
+    if (modeStyles.empty()) return;
+    fromStyle = style;
+    targetStyle = modeStyles[(size_t) index % modeStyles.size()];
+    fade = 0.0f;
+    startTimerHz (60);
+}
+
+void KeycardSelector::timerCallback()
+{
+    fade = std::min (1.0f, fade + 1.0f / 9.0f); // ~150 ms
+    const float t = fade * fade * (3.0f - 2.0f * fade);
+    style = fromStyle.lerp (targetStyle, t);
+    accent = style.label();
+    if (fade >= 1.0f) stopTimer();
+    repaint();
 }
 
 juce::Rectangle<float> KeycardSelector::cardArea() const

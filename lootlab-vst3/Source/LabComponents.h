@@ -41,6 +41,10 @@ public:
 
     juce::Rectangle<int> getBodyArea() const;
     void setActive (bool a) { if (a != active) { active = a; repaint(); } }
+    void setCardStyle (const KeycardStyle& c)
+    {
+        if (c.base != card.base || c.accent != card.accent) { card = c; repaint (0, 0, 60, headerH); }
+    }
     bool isActive() const { return active; }
 
     void resized() override;
@@ -61,7 +65,7 @@ private:
 
 //==============================================================================
 // A keycard whose side arrows step through the modes of a choice parameter.
-class KeycardSelector : public juce::Component, public juce::SettableTooltipClient
+class KeycardSelector : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     KeycardSelector (APVTS&, const juce::String& paramId, KeycardStyle, juce::Colour accent,
@@ -70,6 +74,10 @@ public:
     void setGlow (float g) { if (std::abs (g - glow) > 0.004f) { glow = g; repaint(); } }
     int getIndex() const { return index; }
 
+    // one keycard style per mode: the card re-colours (with a quick fade) when the mode changes
+    void setModeStyles (std::vector<KeycardStyle> s);
+    const KeycardStyle& getCurrentStyle() const { return style; }
+
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -77,13 +85,18 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+    void timerCallback() override;
+    void retarget();
+
     juce::Rectangle<float> cardArea() const;
     int sideAt (juce::Point<float>) const;
     void step (int dir);
 
     juce::AudioParameterChoice* param = nullptr;
     std::unique_ptr<juce::ParameterAttachment> attachment;
-    KeycardStyle style;
+    KeycardStyle style, fromStyle, targetStyle;
+    std::vector<KeycardStyle> modeStyles;
+    float fade = 1.0f;
     juce::Colour accent;
     juce::StringArray descriptions;
     bool labelBelow;
